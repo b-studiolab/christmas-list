@@ -1,0 +1,89 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Gift list</title><base target="_blank"><style>
+body{font:16px system-ui,sans-serif;max-width:640px;margin:auto;padding:12px}
+h2{margin:24px 0 6px;font-size:19px}
+.i{border:1px solid #ddd;border-radius:10px;padding:10px;margin:6px 0}
+.t{font-size:13px;color:#666}.done{background:#eef6ee}
+input[type=text]{width:100%;box-sizing:border-box;padding:9px;margin:4px 0;font-size:16px}
+button{padding:8px 12px;font-size:15px}
+h1{font-size:30px;text-align:center;color:#218380;margin:12px 0}p{font-size:21px;font-weight:600;color:#218380}h2{color:#218380;border-bottom:3px solid #fbb13c;padding-bottom:4px}.i{border-left:6px solid #73d2de}.done{background:#e3f6f8;border-left-color:#218380}a{color:#218380}button{background:#218380;color:#fff;border:0;border-radius:8px}input[type=checkbox]{accent-color:#218380}
+h3{font-size:16px;margin:14px 0 4px;color:#8f2d56}.i img{display:block;max-width:100%;max-height:220px;margin:6px 0;border-radius:6px}.i img.big{max-height:none}input[type=file]{display:block;margin:6px 0}
+</style></head><body><h1>Family Christmas List 2026</h1><div id="app">Loading...</div><script>
+var API='https://script.google.com/macros/s/AKfycbwrmk2b9mKaurWG6--sIkSIqkj6EdGSx_-rrZ9uASKSNG1kftdpUp6_asvVvmjzUFaV/exec';
+var app=document.getElementById('app'), KEY='';
+function readKey(){var m=location.hash.match(/k=([a-f0-9]+)/i);KEY=m?m[1]:'';}
+function el(tag,text,parent,cls){var x=document.createElement(tag);if(text)x.textContent=text;if(cls)x.className=cls;if(parent)parent.appendChild(x);return x;}
+function call(name,args,after){
+  fetch(API,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:KEY,fn:name,args:args})})
+    .then(function(r){return r.json();},function(){throw new Error('Could not reach the list. Check your connection and try again.');})
+    .then(function(o){if(!o.ok)throw new Error(o.error);render(o.data);if(after)after();})
+    .catch(function(err){
+      if(name==='getData'){app.innerHTML='';el('p',err.message,app);el('button','Try again',app).onclick=load;return;}
+      alert(err.message);load();
+    });
+}
+function shrink(file,done){
+  var img=new Image(),url=URL.createObjectURL(file);
+  img.onerror=function(){alert('Could not read that picture. Try a screenshot of it.');done('');};
+  img.onload=function(){
+    var max=1200,q=0.7,out='';
+    do{
+      var k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');
+      c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+      var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+      out=c.toDataURL('image/jpeg',q);max=Math.round(max*0.85);
+    }while(out.length>48000);
+    URL.revokeObjectURL(url);done(out);
+  };
+  img.src=url;
+}
+function load(){if(!KEY){app.textContent='Open the personal link you were sent.';return;}call('getData',[]);}
+window.onhashchange=function(){readKey();app.textContent='Loading...';load();};
+function render(d){
+  app.innerHTML='';
+  el('p','Hi '+d.me+'!',app);
+  el('button','Refresh',app).onclick=load;
+  d.lists.forEach(function(l){
+    el('h2',l.mine?'My wish list':l.name,app);
+    if(!l.items.length)el('div','Nothing yet.',app,'t');
+    l.items.forEach(function(g){card(d,l,g);});
+    if(l.mine){form(app,'What would you like?','Add',function(a){call('addItem',a);});return;}
+    el('h3','Gift ideas (hidden from '+l.name+')',app);
+    l.ideas.forEach(function(g){card(d,l,g);});
+    var open=el('button','Add a gift idea',app);
+    open.onclick=function(){open.style.display='none';var box=el('div','',null);app.insertBefore(box,open);
+      form(box,'Gift idea for '+l.name,'Add idea',function(a){call('addIdea',[l.name].concat(a));});};
+  });
+}
+function card(d,l,g){
+  var c=el('div','',app,'i'+(g.bought?' done':''));
+  el('div',g.item,c);
+  if(g.from)el('div','Suggested by '+g.from,c,'t');
+  if(g.photo){var pic=el('img','',c);pic.src=g.photo;pic.alt=g.item;pic.onclick=function(){pic.classList.toggle('big');};}
+  el('div',g.similar?'Similar is fine':'Exact item please',c,'t');
+  if(/^https?:/i.test(g.link)){var a=el('a','Open link',c);a.href=g.link;a.rel='noopener noreferrer';}
+  function removeButton(){
+    var b=el('button','Remove',el('div','',c));
+    b.onclick=function(){if(confirm('Remove this item?'))call('removeItem',[g.id]);};
+  }
+  if(l.mine){removeButton();return;}
+  if(g.removed)el('div',(g.from||l.name)+' has since removed this.',c,'t');
+  var lab=el('label','',el('div','',c)),box=el('input','',lab);
+  box.type='checkbox';box.checked=g.bought;box.disabled=g.bought&&g.by!==d.me;
+  lab.appendChild(document.createTextNode(g.bought?' Purchased by '+g.by:' I bought this'));
+  box.onchange=function(){box.disabled=true;call('setBought',[g.id,box.checked]);};
+  if(g.from===d.me&&!g.removed)removeButton();
+}
+function form(parent,prompt,label,submit){
+  var f=el('div','',parent,'i');
+  var n=el('input','',f);n.type='text';n.placeholder=prompt;
+  var u=el('input','',f);u.type='text';u.placeholder='Link (optional)';
+  var photo='',pl=el('label','Photo or screenshot (optional)',f,'t'),pf=el('input','',pl);
+  pf.type='file';pf.accept='image/*';
+  pf.onchange=function(){photo='';if(!pf.files[0])return;add.disabled=true;shrink(pf.files[0],function(out){photo=out;add.disabled=false;});};
+  var lab=el('label','',el('div','',f)),s=el('input','',lab);s.type='checkbox';
+  lab.appendChild(document.createTextNode(' Similar items are OK'));
+  var add=el('button',label,el('div','',f));
+  add.onclick=function(){add.disabled=true;submit([n.value,u.value,s.checked,photo]);};
+}
+readKey();load();
+</script></body></html>
